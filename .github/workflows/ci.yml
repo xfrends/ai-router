@@ -41,3 +41,19 @@ jobs:
           docker compose down
           docker compose up -d --wait --wait-timeout 90
           test "$before" = "$(docker compose exec -T n8n-ai-router node bin/n8n-ai-router.js key)"
+
+  image:
+    if: github.event_name == 'push'
+    needs: [test, docker]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - run: docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$IMAGE:latest" -t "$IMAGE:$GITHUB_SHA" .
+      - run: docker push --all-tags "$IMAGE"

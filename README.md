@@ -10,6 +10,7 @@ Pasang router di VPS yang sama dengan n8n. Pilih sesuai cara n8n Anda berjalan:
 
 - n8n di Docker: ikuti [cara A](#a-n8n-di-docker).
 - n8n dipasang lewat npm: ikuti [cara B](#b-n8n-tanpa-docker).
+- n8n di Kubernetes atau k3s: ikuti [cara C](#c-n8n-di-kubernetes-atau-k3s).
 
 ### A. n8n di Docker
 
@@ -121,6 +122,24 @@ node bin/n8n-ai-router.js key
 
 Lanjut ke [Sambungkan ke n8n](#sambungkan-ke-n8n) dengan Base URL `http://127.0.0.1:4100/v1`.
 
+### C. n8n di Kubernetes atau k3s
+
+Manifest-nya memakai namespace `apps`. Kalau n8n Anda ada di namespace lain, ganti dulu di file-nya.
+
+```bash
+kubectl apply -f https://raw.githubusercontent.com/xfrends/n8n-ai-router/main/k8s/n8n-ai-router.yaml
+kubectl -n apps rollout status deploy/n8n-ai-router
+kubectl -n apps exec -it deploy/n8n-ai-router -- node bin/n8n-ai-router.js login --paste   # langkahnya sama dengan cara A nomor 3
+kubectl -n apps exec deploy/n8n-ai-router -- node bin/n8n-ai-router.js test                # harus berisi "router works"
+kubectl -n apps exec deploy/n8n-ai-router -- node bin/n8n-ai-router.js key
+```
+
+Base URL di n8n: `http://n8n-ai-router.apps.svc.cluster.local:4100/v1`.
+
+- Jangan menambah replika. Refresh token hanya berlaku sekali pakai, jadi harus dipegang satu pod.
+- Sesi login dan API key tersimpan di PVC `n8n-ai-router-data`. Menghapus PVC itu berarti login ulang dan API key baru.
+- Untuk memperbarui: `kubectl -n apps rollout restart deploy/n8n-ai-router`.
+
 ## Sambungkan ke n8n
 
 1. Buka **Credentials → Create credential → OpenAI**.
@@ -128,6 +147,7 @@ Lanjut ke [Sambungkan ke n8n](#sambungkan-ke-n8n) dengan Base URL `http://127.0.
 3. Isi **Base URL** sesuai cara pemasangan:
    - Docker: `http://n8n-ai-router:4100/v1`
    - Tanpa Docker: `http://127.0.0.1:4100/v1`
+   - Kubernetes: `http://n8n-ai-router.apps.svc.cluster.local:4100/v1`
 4. Simpan. n8n langsung menguji sambungannya.
 5. Di AI Agent, tambahkan **OpenAI Chat Model**, pilih credential tadi, lalu pilih model dari daftar. Opsi *Use Responses API* boleh menyala atau mati.
 
