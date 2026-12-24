@@ -1,0 +1,18 @@
+# Joins the Docker network of your n8n container. The port is not published to the internet.
+services:
+  n8n-ai-router:
+    build: .
+    container_name: n8n-ai-router
+    restart: unless-stopped
+    volumes:
+      - data:/data
+    networks:
+      - n8n
+
+volumes:
+  data:
+
+networks:
+  n8n:
+    external: true
+    name: ${N8N_NETWORK:?Set N8N_NETWORK to the Docker network of n8n}
