@@ -4,41 +4,156 @@ Memakai langganan ChatGPT/Codex Anda sebagai API key OpenAI di n8n. Bisa juga di
 
 Router ini memakai jalur resmi [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) untuk aplikasi open source dan lokal. Login-nya terpisah dari Codex CLI, jadi `~/.codex` tidak disentuh.
 
-## Pasang di server n8n (Docker)
+## Deploy di VPS
 
-Router harus bisa dijangkau n8n, jadi cara termudah adalah menjalankannya di server yang sama.
+Pasang router di VPS yang sama dengan n8n. Pilih sesuai cara n8n Anda berjalan:
 
-1. Cari nama jaringan Docker yang dipakai n8n, lalu simpan di `.env`:
+- n8n di Docker: ikuti [cara A](#a-n8n-di-docker).
+- n8n dipasang lewat npm: ikuti [cara B](#b-n8n-tanpa-docker).
 
-   ```bash
-   docker inspect NAMA_CONTAINER_N8N --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}'
-   echo "N8N_NETWORK=nama_jaringan" > .env
-   ```
+### A. n8n di Docker
 
-2. Login. Buka alamat yang muncul di browser mana pun. Setelah Anda menyetujui, browser menampilkan halaman `127.0.0.1` yang gagal dibuka; itu memang seharusnya. Salin alamatnya dan tempel di terminal.
+Butuh Git dan Docker Compose v2 (`docker compose version`).
 
-   ```bash
-   docker compose run --rm n8n-ai-router login --paste
-   docker compose run --rm n8n-ai-router test
-   ```
+**1. Masuk ke VPS dan ambil kodenya**
 
-3. Jalankan, lalu tampilkan API key:
+```bash
+ssh user@ip-vps
+git clone https://github.com/xfrends/n8n-ai-router.git
+cd n8n-ai-router
+```
 
-   ```bash
-   docker compose up -d
-   docker compose exec n8n-ai-router node bin/n8n-ai-router.js key
-   ```
+**2. Cari jaringan Docker n8n**
+
+```bash
+docker ps --format '{{.Names}}\t{{.Image}}'
+docker inspect NAMA_CONTAINER_N8N --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}'
+```
+
+Simpan nama jaringan yang muncul, misalnya `n8n_default`:
+
+```bash
+echo "N8N_NETWORK=n8n_default" > .env
+```
+
+Kalau yang muncul hanya `bridge`, buat jaringan baru, karena `bridge` tidak mengenali nama container:
+
+```bash
+docker network create n8n-ai
+docker network connect n8n-ai NAMA_CONTAINER_N8N
+echo "N8N_NETWORK=n8n-ai" > .env
+```
+
+Sambungan ini hilang kalau container n8n dibuat ulang. Tambahkan juga `n8n-ai` ke konfigurasi n8n supaya permanen.
+
+**3. Login ChatGPT**
+
+```bash
+docker compose build
+docker compose run --rm n8n-ai-router login --paste
+```
+
+1. Buka alamat yang muncul di browser laptop, lalu setujui.
+2. Browser akan menampilkan halaman `127.0.0.1` yang gagal dibuka. Itu memang seharusnya.
+3. Salin alamat lengkap halaman itu, tempel di terminal VPS, lalu tekan Enter. Jangan bagikan alamat ini ke siapa pun.
+
+Pastikan langganan Anda bisa dipakai. Hasilnya harus berisi `router works`:
+
+```bash
+docker compose run --rm n8n-ai-router test
+```
+
+**4. Jalankan dan ambil API key**
+
+```bash
+docker compose up -d
+docker compose exec n8n-ai-router node bin/n8n-ai-router.js key
+```
+
+**5. Pastikan n8n bisa menjangkaunya**
+
+```bash
+docker exec NAMA_CONTAINER_N8N node -e "fetch('http://n8n-ai-router:4100/health').then(r => r.text()).then(console.log)"
+```
+
+Hasilnya harus `{"status":"ok"}`. Lanjut ke [Sambungkan ke n8n](#sambungkan-ke-n8n) dengan Base URL `http://n8n-ai-router:4100/v1`.
+
+### B. n8n tanpa Docker
+
+Butuh Git dan Node.js 22 atau lebih baru (`node --version`). Jalankan sebagai user biasa, bukan root.
+
+**1. Ambil kodenya, login, dan uji**
+
+```bash
+cd ~
+git clone https://github.com/xfrends/n8n-ai-router.git
+cd n8n-ai-router
+node bin/n8n-ai-router.js login --paste   # langkahnya sama dengan cara A nomor 3
+node bin/n8n-ai-router.js test            # harus berisi "router works"
+```
+
+**2. Jalankan otomatis dengan systemd**
+
+```bash
+mkdir -p ~/.config/systemd/user
+cat > ~/.config/systemd/user/n8n-ai-router.service <<EOF
+[Unit]
+Description=n8n AI Router
+
+[Service]
+ExecStart=$(command -v node) %h/n8n-ai-router/bin/n8n-ai-router.js serve
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+EOF
+systemctl --user daemon-reload
+systemctl --user enable --now n8n-ai-router
+sudo loginctl enable-linger "$USER"       # tetap berjalan setelah Anda keluar dari SSH
+```
+
+**3. Periksa dan ambil API key**
+
+```bash
+curl http://127.0.0.1:4100/health         # {"status":"ok"}
+node bin/n8n-ai-router.js key
+```
+
+Lanjut ke [Sambungkan ke n8n](#sambungkan-ke-n8n) dengan Base URL `http://127.0.0.1:4100/v1`.
 
 ## Sambungkan ke n8n
 
-Buat credential **OpenAI** baru di n8n:
+1. Buka **Credentials → Create credential → OpenAI**.
+2. Isi **API Key** dengan hasil perintah `key` (`sk-router-…`).
+3. Isi **Base URL** sesuai cara pemasangan:
+   - Docker: `http://n8n-ai-router:4100/v1`
+   - Tanpa Docker: `http://127.0.0.1:4100/v1`
+4. Simpan. n8n langsung menguji sambungannya.
+5. Di AI Agent, tambahkan **OpenAI Chat Model**, pilih credential tadi, lalu pilih model dari daftar. Opsi *Use Responses API* boleh menyala atau mati.
 
-| Isian | Nilai |
+## Perawatan di VPS
+
+| Keperluan | Docker | Tanpa Docker |
+| --- | --- | --- |
+| Lihat log | `docker compose logs -f` | `journalctl --user -u n8n-ai-router -f` |
+| Update | `git pull && docker compose up -d --build` | `git pull && systemctl --user restart n8n-ai-router` |
+| Mulai ulang | `docker compose restart` | `systemctl --user restart n8n-ai-router` |
+| Login ulang | `docker compose run --rm n8n-ai-router login --paste` | `node bin/n8n-ai-router.js login --paste` |
+
+Login dan API key tetap tersimpan setelah update. Jangan jalankan `docker compose down -v`, karena `-v` menghapus keduanya.
+
+### Kalau ada masalah
+
+| Gejala | Penyebab dan solusi |
 | --- | --- |
-| API Key | hasil perintah `key` (`sk-router-…`) |
-| Base URL | `http://n8n-ai-router:4100/v1` |
-
-Pakai credential itu di node **OpenAI Chat Model** pada AI Agent, lalu pilih model dari daftar. Opsi *Use Responses API* boleh menyala atau mati.
+| `Set N8N_NETWORK…` | File `.env` belum dibuat. Ulangi cara A nomor 2. |
+| `network … not found` | Nama jaringan di `.env` salah. Cek dengan `docker network ls`. |
+| n8n: `ENOTFOUND n8n-ai-router` | n8n dan router beda jaringan. Ulangi cara A nomor 2, lalu `docker compose up -d`. |
+| n8n: `ECONNREFUSED` | Router tidak berjalan, atau n8n di Docker memakai `127.0.0.1`. Pakai `http://n8n-ai-router:4100/v1`. |
+| 401 `invalid_api_key` | API key di n8n berbeda dengan hasil perintah `key`. |
+| 401 `login_required` | Sesi ChatGPT berakhir. Login ulang; router tidak perlu dimulai ulang. |
+| 403 `subscription_sharing_user_not_eligible` | Akun atau workspace ChatGPT ini tidak diizinkan memakai langganannya di aplikasi lain. |
+| 429 | Kuota habis. Cek [ChatGPT → Usage](https://chatgpt.com/settings/usage). |
 
 ## Jalankan di komputer sendiri
 
