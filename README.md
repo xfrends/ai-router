@@ -1,6 +1,15 @@
 # n8n AI Router
 
-Memakai langganan ChatGPT/Codex Anda sebagai API key OpenAI di n8n. Bisa juga dipakai aplikasi lain yang mendukung API OpenAI.
+Memakai langganan ChatGPT/Codex Anda sebagai API OpenAI di n8n, atau di aplikasi lain yang mendukungnya.
+
+- **API OpenAI biasa**: Chat Completions dan Responses. Cukup ganti Base URL dan API key.
+- **Token per aplikasi**: dibuat, dipantau, dan dicabut satu per satu lewat dashboard.
+- **Siap untuk AI Agent**: streaming, tool calling, gambar, file, dan JSON schema.
+- **Nol dependensi**: hanya Node.js. Jalan di Docker, k3s, atau systemd.
+
+Situs: <https://xfrends.github.io/n8n-ai-router/> ([English](https://xfrends.github.io/n8n-ai-router/en/))
+
+![Dashboard token n8n AI Router](docs/screenshots/tokens.webp)
 
 Router ini memakai jalur resmi [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) untuk aplikasi open source dan lokal. Login-nya terpisah dari Codex CLI, jadi `~/.codex` tidak disentuh.
 
@@ -153,9 +162,26 @@ Base URL di n8n: `http://n8n-ai-router.apps.svc.cluster.local:4100/v1`.
 
 ## Dashboard dan token
 
-Dashboard ada di alamat router tanpa `/v1`, misalnya `http://127.0.0.1:4100`. Di sana Anda bisa membuat token terpisah untuk tiap aplikasi, melihat kapan terakhir dipakai, dan mencabutnya satu per satu.
+Dashboard ada di alamat router tanpa `/v1`. Di sana Anda bisa membuat token terpisah untuk tiap aplikasi, melihat kapan terakhir dipakai, dan mencabutnya satu per satu.
 
-1. Buka dashboard. Pada kunjungan pertama, buat akun dengan email dan password. Setelah itu pendaftaran ditutup dan dashboard selalu meminta login. Daftarlah segera setelah memasang, karena siapa pun yang membuka lebih dulu bisa mendaftar.
+Port-nya sengaja tidak dibuka ke internet. Cara membukanya dari laptop:
+
+- **Docker**: buka port-nya di VPS untuk `127.0.0.1` saja dengan `compose.override.yaml` di folder yang sama, lalu jalankan `docker compose up -d`:
+
+  ```yaml
+  services:
+    n8n-ai-router:
+      ports:
+        - "127.0.0.1:4100:4100"
+  ```
+
+  Dari laptop, jalankan `ssh -L 4100:127.0.0.1:4100 user@ip-vps`. Kalau `.env` berisi `COMPOSE_FILE`, tambahkan `:compose.override.yaml` di akhir nilainya.
+- **Tanpa Docker**: jalankan perintah `ssh -L` yang sama.
+- **Kubernetes**: `kubectl -n apps port-forward svc/n8n-ai-router 4100`.
+
+Setelah itu buka `http://localhost:4100`.
+
+1. Pada kunjungan pertama, buat akun dengan email dan password. Setelah itu pendaftaran ditutup dan dashboard selalu meminta login. Daftarlah segera setelah memasang, karena siapa pun yang membuka lebih dulu bisa mendaftar.
 2. Buat token, lalu salin. Token baru hanya ditampilkan sekali.
 3. Aktifkan TOTP di **Profile**, terutama kalau dashboard bisa dibuka dari internet.
 
