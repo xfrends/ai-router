@@ -27,7 +27,8 @@ export class Database {
       CREATE TABLE IF NOT EXISTS api_keys (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, hint TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE, created_at TEXT, last_used_at TEXT
       );
-      CREATE TABLE IF NOT EXISTS first_key (only INTEGER PRIMARY KEY CHECK (only = 1), key_hash TEXT NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS first_key (only INTEGER PRIMARY KEY CHECK (only = 1), key_hash TEXT NOT NULL);
+      UPDATE api_keys SET name = 'First token' WHERE id = '${FIRST}' AND name = 'Token pertama';`); // its name in earlier releases
   }
 
   /**
@@ -114,6 +115,10 @@ export class Database {
 
   removeSession(tokenHash) {
     this.#db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash);
+  }
+
+  countOtherSessions(tokenHash) {
+    return this.#db.prepare('SELECT count(*) AS count FROM sessions WHERE token_hash <> ? AND expires_at > ?').get(tokenHash, Date.now()).count;
   }
 
   removeOtherSessions(tokenHash) {

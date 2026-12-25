@@ -157,9 +157,9 @@ Dashboard ada di alamat router tanpa `/v1`, misalnya `http://127.0.0.1:4100`. Di
 
 1. Buka dashboard. Pada kunjungan pertama, buat akun dengan email dan password. Setelah itu pendaftaran ditutup dan dashboard selalu meminta login. Daftarlah segera setelah memasang, karena siapa pun yang membuka lebih dulu bisa mendaftar.
 2. Buat token, lalu salin. Token baru hanya ditampilkan sekali.
-3. Aktifkan TOTP di **Profil**, terutama kalau dashboard bisa dibuka dari internet.
+3. Aktifkan TOTP di **Profile**, terutama kalau dashboard bisa dibuka dari internet.
 
-Token dari perintah `key` muncul sebagai **Token pertama** dan tetap berlaku, jadi aplikasi yang sudah memakainya tidak perlu diubah.
+Token dari perintah `key` muncul sebagai **First token** dan tetap berlaku, jadi aplikasi yang sudah memakainya tidak perlu diubah.
 
 Lupa password? Jalankan `reset-account` di server, dengan cara yang sama seperti perintah `key`, lalu daftar lagi. Token tidak ikut terhapus.
 

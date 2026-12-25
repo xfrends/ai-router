@@ -356,7 +356,7 @@ describe('dashboard', () => {
     assert.equal((await call('POST', '/keys', { name: 'Website' })).status, 409);
 
     const { data } = await call('GET', '/keys');
-    assert.deepEqual(data.map(({ name, first }) => [name, first]), [['Token pertama', true], ['website', false]]);
+    assert.deepEqual(data.map(({ name, first }) => [name, first]), [['First token', true], ['website', false]]);
     assert.equal(data[0].hint, `sk-router-…${apiKey.slice(-4)}`);
     assert.ok(!JSON.stringify(data).includes(made.data.key));
     assert.ok(!(await readFile(path.join(store.dir, 'dashboard.db'))).includes(made.data.key));
@@ -391,7 +391,7 @@ describe('dashboard', () => {
     const step = Math.floor(Date.now() / 30_000);
     const enable = { password: owner.password, totp_secret: data.totp_secret };
     assert.equal((await call('PUT', '/account/totp', { ...enable, password: 'wrong', code: totp(data.totp_secret, step) })).status, 422);
-    assert.deepEqual((await call('PUT', '/account/totp', { ...enable, code: totp(data.totp_secret, step) })).data, { email: 'me@example.com', totp: true });
+    assert.deepEqual((await call('PUT', '/account/totp', { ...enable, code: totp(data.totp_secret, step) })).data, { email: 'me@example.com', totp: true, other_sessions: 0 });
 
     assert.deepEqual((await call('POST', '/session', owner)).data, { code_required: true });
     assert.equal((await call('POST', '/session', { ...owner, code: totp(data.totp_secret, step) })).status, 401, 'a code works once');
@@ -409,6 +409,24 @@ describe('dashboard', () => {
     cookie = other;
     assert.equal((await call('GET', '/account')).status, 401);
     assert.equal((await call('POST', '/session', owner)).status, 401);
+  });
+
+  it('replaces the authenticator, and counts and ends other sessions', async () => {
+    await register();
+    const other = (await call('POST', '/session', owner)).session;
+    assert.equal((await call('GET', '/account')).data.other_sessions, 1);
+    assert.equal((await call('DELETE', '/account/sessions')).data.other_sessions, 0);
+    const mine = cookie;
+    cookie = other;
+    assert.equal((await call('GET', '/account')).status, 401);
+    cookie = mine;
+    assert.equal((await call('DELETE', '/account/totp', { password: owner.password })).status, 409);
+    for (let round = 0; round < 2; round += 1) {
+      const { totp_secret } = (await call('POST', '/account/totp/new')).data;
+      assert.equal((await call('PUT', '/account/totp', { password: owner.password, totp_secret, code: totp(totp_secret) })).status, 200);
+      assert.equal(database.account().totpSecret, totp_secret);
+    }
+    assert.equal((await call('DELETE', '/account/totp', { password: owner.password })).data.totp, false);
   });
 
   it('shows the ChatGPT account without its tokens', async () => {

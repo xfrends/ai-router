@@ -47,7 +47,7 @@ function totpStep(secret, code) {
 const ATTEMPTS = 5;
 const WINDOW_MS = 15 * 60_000;
 const QUEUE = 10;
-const CLOSED = 'Pendaftaran sudah ditutup, akun sudah ada';
+const CLOSED = 'Registration is closed, an account already exists';
 export const SESSION_DAYS = 7;
 
 /** The one dashboard account: email, password and optionally TOTP. */
@@ -64,14 +64,14 @@ export class Account {
     return this.database.account() !== null;
   }
 
-  get() {
+  get(token) {
     const { email, totpSecret } = this.database.account();
-    return { email, totp: totpSecret !== null };
+    return { email, totp: totpSecret !== null, other_sessions: this.database.countOtherSessions(sha256(token)) };
   }
 
   /** One hash at a time: many at once would use up the container's memory. */
   async #inTurn(work) {
-    if (this.#waiting >= QUEUE) throw new ApiError(429, 'Server sedang sibuk, coba lagi sebentar');
+    if (this.#waiting >= QUEUE) throw new ApiError(429, 'Server is busy, try again shortly');
     this.#waiting += 1;
     const result = this.#queue.then(work);
     this.#queue = result.catch(() => {});
@@ -92,7 +92,7 @@ export class Account {
       return;
     }
     if (entry.count >= ATTEMPTS) {
-      throw new ApiError(429, `Terlalu banyak percobaan. Coba lagi dalam ${Math.ceil((entry.until - now) / 60_000)} menit`);
+      throw new ApiError(429, `Too many attempts. Try again in ${Math.ceil((entry.until - now) / 60_000)} min`);
     }
     entry.count += 1;
   }
@@ -118,14 +118,14 @@ export class Account {
     this.#count(client);
     const token = await this.#inTurn(async () => {
       const account = this.database.account();
-      if (!account) throw new ApiError(409, 'Belum ada akun, muat ulang halaman untuk mendaftar');
+      if (!account) throw new ApiError(409, 'No account yet, reload the page to register');
       const right = await checkPassword(password, account.passwordHash);
-      if (!safeEqual(email.toLowerCase(), account.email) || !right) throw new ApiError(401, 'Email atau password salah');
+      if (!safeEqual(email.toLowerCase(), account.email) || !right) throw new ApiError(401, 'Incorrect email or password');
       if (account.totpSecret) {
         if (!code) return null;
         const step = totpStep(account.totpSecret, code);
         // A code works once.
-        if (step === null || !this.database.useTotpStep(account.id, step)) throw new ApiError(401, 'Kode salah atau sudah dipakai');
+        if (step === null || !this.database.useTotpStep(account.id, step)) throw new ApiError(401, 'Code is incorrect or already used');
       }
       return this.#startSession(account);
     });
@@ -138,7 +138,7 @@ export class Account {
     this.#count('settings');
     await this.#inTurn(async () => {
       const account = this.database.account();
-      if (!account || !(await checkPassword(password, account.passwordHash))) throw new ApiError(422, 'Password saat ini salah');
+      if (!account || !(await checkPassword(password, account.passwordHash))) throw new ApiError(422, 'Current password is incorrect');
       await change(account);
     });
     this.#attempts.delete('settings');
@@ -153,12 +153,12 @@ export class Account {
     });
   }
 
-  /** Turns TOTP on, with a code that proves the app has the secret, or off without one. Ends the other sessions. */
+  /** Turns TOTP on or replaces the app, with a code that proves it has the secret, or off without one. Ends the other sessions. */
   setTotp({ password, totp_secret: secret, code }, token) {
     return this.#confirmed(password, (account) => {
-      if (Boolean(account.totpSecret) === Boolean(secret)) throw new ApiError(409, secret ? 'TOTP sudah aktif' : 'TOTP sudah nonaktif');
+      if (!account.totpSecret && !secret) throw new ApiError(409, 'TOTP is already disabled');
       const step = secret ? totpStep(secret, code) : 0;
-      if (step === null) throw new ApiError(422, 'Kode tidak cocok. Pastikan jam di HP benar, lalu coba kode terbaru');
+      if (step === null) throw new ApiError(422, 'Code does not match. Check that your phone clock is correct, then try the latest code');
       this.database.setTotp(account.id, secret ?? null, step);
       this.database.removeOtherSessions(sha256(token));
     });
@@ -166,6 +166,10 @@ export class Account {
 
   signedIn(token) {
     return Boolean(token) && this.database.hasSession(sha256(token));
+  }
+
+  endOtherSessions(token) {
+    this.database.removeOtherSessions(sha256(token));
   }
 
   logout(token) {

@@ -16,7 +16,7 @@ export class Keys {
 
   /** `apiKey` is the one from config.json. */
   syncFirst(apiKey) {
-    this.database.syncFirstKey({ name: 'Token pertama', hint: hint(apiKey), keyHash: sha256(apiKey) });
+    this.database.syncFirstKey({ name: 'First token', hint: hint(apiKey), keyHash: sha256(apiKey) });
   }
 
   list() {
@@ -26,8 +26,8 @@ export class Keys {
   /** The answer is the only place where the key itself is ever shown. */
   create(name) {
     const keys = this.list();
-    if (keys.length >= MAX_KEYS) throw new ApiError(422, `Maksimal ${MAX_KEYS} token, cabut yang tidak dipakai dulu`);
-    if (keys.some((item) => item.name.toLowerCase() === name.toLowerCase())) throw new ApiError(409, `Token bernama "${name}" sudah ada`);
+    if (keys.length >= MAX_KEYS) throw new ApiError(422, `Limit of ${MAX_KEYS} tokens reached, revoke unused ones first`);
+    if (keys.some((item) => item.name.toLowerCase() === name.toLowerCase())) throw new ApiError(409, `A token named "${name}" already exists`);
     const key = newApiKey();
     const item = { id: randomUUID(), name, hint: hint(key), created_at: new Date().toISOString(), last_used_at: null, first: false };
     this.database.addApiKey(item, sha256(key));

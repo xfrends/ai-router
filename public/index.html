@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,16 +13,16 @@
   <main id="login" class="login" hidden>
     <form id="login-form" class="card">
       <img src="/icon.svg" alt="" width="40" height="40">
-      <h1>AI Router</h1>
+      <h1>Sign in</h1>
       <label for="login-email">Email</label>
       <input id="login-email" type="email" autocomplete="username" maxlength="200" required>
       <label for="login-password">Password</label>
       <input id="login-password" type="password" autocomplete="current-password" maxlength="200" required>
       <div id="login-code-row" hidden>
-        <label for="login-code">Kode authenticator</label>
-        <input id="login-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" title="6 angka dari aplikasi authenticator" maxlength="7">
+        <label for="login-code">Authenticator code</label>
+        <input id="login-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" title="6-digit code from your authenticator app" maxlength="7">
       </div>
-      <button class="primary">Masuk</button>
+      <button class="primary">Sign in</button>
       <p class="error" role="alert"></p>
     </form>
   </main>
@@ -30,15 +30,14 @@
   <main id="setup" class="login" hidden>
     <form id="setup-form" class="card">
       <img src="/icon.svg" alt="" width="40" height="40">
-      <h1>Buat akun</h1>
-      <p class="note">Akun ini satu-satunya untuk dashboard ini. Setelah dibuat, pendaftaran ditutup.</p>
+      <h1>Create account</h1>
       <label for="setup-email">Email</label>
       <input id="setup-email" type="email" autocomplete="username" maxlength="200" required>
-      <label for="setup-password">Password, minimal 12 karakter</label>
+      <label for="setup-password">Password, 12+ characters</label>
       <input id="setup-password" type="password" autocomplete="new-password" minlength="12" maxlength="200" required>
-      <label for="setup-repeat">Ulangi password</label>
+      <label for="setup-repeat">Repeat password</label>
       <input id="setup-repeat" type="password" autocomplete="new-password" maxlength="200" required>
-      <button class="primary">Buat akun</button>
+      <button class="primary">Create account</button>
       <p class="error" role="alert"></p>
     </form>
   </main>
@@ -47,42 +46,38 @@
     <aside>
       <a class="product" href="#/"><img src="/icon.svg" alt="" width="26" height="26">AI Router</a>
       <nav aria-label="Menu">
-        <a href="#/" data-nav="tokens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 14a5 5 0 10-4.700-3.300L4 16.500V20h3.500v-2.500H10V15l1.300-1.300a5 5 0 003.200.3zM15.500 8.500h.01"/></svg>Token</a>
-        <a href="#/profile" data-nav="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20.5c.8-3.800 3.700-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/></svg>Profil</a>
+        <a href="#/" data-nav="tokens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 14a5 5 0 10-4.700-3.300L4 16.500V20h3.500v-2.500H10V15l1.300-1.300a5 5 0 003.200.3zM15.500 8.500h.01"/></svg>Tokens</a>
+        <a href="#/profile" data-nav="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20.5c.8-3.800 3.700-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/></svg>Profile</a>
       </nav>
-      <button type="button" class="quiet logout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M11 8l-4 4 4 4M7 12h9"/></svg>Keluar</button>
+      <button type="button" class="quiet logout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M11 8l-4 4 4 4M7 12h9"/></svg>Sign out</button>
     </aside>
 
     <main>
       <section id="tokens" class="railed" hidden>
         <div class="page">
-          <h1>Token</h1>
-          <p class="note intro">Buat satu token untuk tiap aplikasi, supaya bisa dicabut satu per satu.</p>
+          <h1>Tokens</h1>
           <div class="card">
             <form id="key-form">
-              <label for="key-name">Nama token baru</label>
-              <div class="join"><input id="key-name" maxlength="60" placeholder="Contoh: website" autocomplete="off" required><button class="primary">Buat token</button></div>
+              <label for="key-name">Name</label>
+              <div class="join"><input id="key-name" maxlength="60" placeholder="e.g. website" autocomplete="off" required><button class="primary">Create token</button></div>
               <p class="error" role="alert"></p>
             </form>
             <div id="key-new" class="key-new" role="status" hidden>
-              <p><b id="key-new-title"></b> Salin sekarang, token ini tidak bisa ditampilkan lagi.</p>
-              <div class="join"><input id="key-value" aria-label="Token baru" readonly spellcheck="false"><button id="key-copy" type="button" class="primary">Salin token</button></div>
+              <p><b id="key-new-title"></b> Shown only once.</p>
+              <div class="join"><input id="key-value" aria-label="New token" readonly spellcheck="false"><button id="key-copy" type="button" class="primary">Copy token</button></div>
             </div>
           </div>
           <div class="card">
-            <h2>Token aktif</h2>
             <div id="key-list" class="keys"></div>
-            <p id="key-empty" class="note" hidden>Belum ada token. Aplikasi tidak bisa memakai router sampai Anda membuatnya.</p>
+            <p id="key-empty" class="note" hidden>No tokens yet.</p>
           </div>
         </div>
         <div class="rail">
-          <h2>Cara pakai</h2>
-          <p class="note">Pilih penyedia OpenAI di aplikasi Anda, lalu isi Base URL dan token.</p>
           <label for="base-url">Base URL</label>
-          <div class="join row-always"><input id="base-url" readonly><button id="base-copy" type="button">Salin</button></div>
-          <span class="label">Akun ChatGPT</span>
+          <div class="join row-always"><input id="base-url" readonly><button id="base-copy" type="button">Copy</button></div>
+          <span class="label">ChatGPT account</span>
           <p id="chatgpt" class="note"></p>
-          <span class="label">Model</span>
+          <span class="label">Models</span>
           <div id="models" class="models"></div>
           <p id="models-note" class="note"></p>
         </div>
@@ -90,48 +85,68 @@
 
       <section id="profile" hidden>
         <div class="page">
-        <div class="bar profile-bar"><h1>Profil</h1><button type="button" class="logout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M11 8l-4 4 4 4M7 12h9"/></svg>Keluar</button></div>
-        <div class="stack">
-          <form id="email-form" class="card">
-            <h2>Email</h2>
-            <p class="note">Email sekarang: <b id="account-email"></b></p>
-            <label for="new-email">Email baru</label>
-            <input id="new-email" type="email" autocomplete="email" maxlength="200" required>
-            <label for="email-password">Password saat ini</label>
-            <input id="email-password" type="password" autocomplete="current-password" maxlength="200" required>
-            <button class="primary">Ganti email</button>
-            <p class="error" role="alert"></p>
-          </form>
-          <form id="password-form" class="card">
-            <h2>Password</h2>
-            <p class="note">Perangkat lain otomatis keluar setelah password diganti.</p>
-            <input type="email" id="password-username" autocomplete="username" hidden>
-            <label for="old-password">Password saat ini</label>
-            <input id="old-password" type="password" autocomplete="current-password" maxlength="200" required>
-            <label for="new-password">Password baru, minimal 12 karakter</label>
-            <input id="new-password" type="password" autocomplete="new-password" maxlength="200" minlength="12" required>
-            <label for="repeat-password">Ulangi password baru</label>
-            <input id="repeat-password" type="password" autocomplete="new-password" maxlength="200" required>
-            <button class="primary">Ganti password</button>
-            <p class="error" role="alert"></p>
-          </form>
-          <div class="card">
-            <h2>Autentikasi dua langkah (TOTP) <span id="totp-state" class="badge"></span></h2>
-            <p class="note">Bila aktif, masuk juga butuh kode 6 angka dari Google Authenticator atau aplikasi sejenis.</p>
-            <button id="totp-start" class="primary" hidden>Aktifkan TOTP</button>
-            <form id="totp-form" hidden>
-              <div id="totp-app">
-                <p>Scan QR ini dengan aplikasi authenticator.</p>
-                <img id="totp-qr" class="qr" alt="QR untuk aplikasi authenticator" width="220" height="220">
-                <p class="note">Atau ketik kunci ini: <code id="totp-secret"></code></p>
-                <label for="totp-code">Kode 6 angka</label>
-                <input id="totp-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" title="6 angka dari aplikasi authenticator" maxlength="7">
-              </div>
-              <label for="totp-password">Password saat ini</label>
-            <input id="totp-password" type="password" autocomplete="current-password" maxlength="200" required>
-              <button id="totp-submit" class="primary"></button>
+        <div class="bar profile-bar"><div><h1>Profile</h1></div><button type="button" class="logout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M11 8l-4 4 4 4M7 12h9"/></svg>Sign out</button></div>
+        <div class="settings">
+          <div class="setting">
+            <div><h2>Email</h2></div>
+            <form id="email-form" class="card">
+              <p><b id="account-email"></b></p>
+              <div><label for="new-email">New email</label><input id="new-email" type="email" autocomplete="email" maxlength="200" required></div>
+              <div><label for="email-password">Current password</label><input id="email-password" type="password" autocomplete="current-password" maxlength="200" required></div>
+              <p class="error" role="alert"></p>
+              <button class="primary">Change email</button>
             </form>
-            <p id="totp-error" class="error" role="alert"></p>
+          </div>
+
+          <div class="setting">
+            <div><h2>Password</h2></div>
+            <div class="card">
+              <button type="button" id="password-start" data-open="password-form">Change password</button>
+              <form id="password-form" hidden>
+                <input type="email" id="password-username" autocomplete="username" hidden>
+                <div><label for="new-password">New password, 12+ characters</label><input id="new-password" type="password" autocomplete="new-password" maxlength="200" minlength="12" required></div>
+                <div><label for="repeat-password">Repeat new password</label><input id="repeat-password" type="password" autocomplete="new-password" maxlength="200" required></div>
+                <div><label for="old-password">Current password</label><input id="old-password" type="password" autocomplete="current-password" maxlength="200" required></div>
+                <p class="error" role="alert"></p>
+                <div class="actions"><button class="primary">Save password</button><button type="button" data-cancel>Cancel</button></div>
+              </form>
+            </div>
+          </div>
+
+          <div class="setting">
+            <div><h2>Two-factor authentication</h2></div>
+            <div class="card">
+              <div id="totp-start">
+                <p id="totp-state"></p>
+                <div class="actions"><button type="button" id="totp-open"></button><button type="button" id="totp-off-open" class="danger" data-open="totp-off">Disable</button></div>
+                <p id="totp-error" class="error" role="alert"></p>
+              </div>
+              <form id="totp-form" hidden>
+                <ol class="steps">
+                  <li><b>Scan with your authenticator app</b>
+                    <img id="totp-qr" class="qr" alt="QR code for your authenticator app" width="200" height="200">
+                    <p class="note small"><code id="totp-secret"></code></p></li>
+                  <li><label for="totp-code">Code from the app</label><input id="totp-code" class="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" title="6-digit code from your authenticator app" maxlength="7" required></li>
+                  <li><label for="totp-password">Current password</label><input id="totp-password" type="password" autocomplete="current-password" maxlength="200" required></li>
+                </ol>
+                <p class="error" role="alert"></p>
+                <div class="actions"><button class="primary" id="totp-submit"></button><button type="button" data-cancel>Cancel</button></div>
+              </form>
+              <form id="totp-off" hidden>
+                <div><label for="totp-off-password">Current password</label><input id="totp-off-password" type="password" autocomplete="current-password" maxlength="200" required></div>
+                <p class="error" role="alert"></p>
+                <div class="actions"><button class="danger-solid">Disable</button><button type="button" data-cancel>Cancel</button></div>
+              </form>
+            </div>
+          </div>
+
+          <div class="setting">
+            <div><h2>Active sessions</h2></div>
+            <div class="card">
+              <p id="sessions"></p>
+              <button type="button" id="end-sessions">Sign out other sessions</button>
+              <p id="sessions-error" class="error" role="alert"></p>
+            </div>
           </div>
         </div>
         </div>
@@ -143,7 +158,7 @@
   <dialog id="confirm">
     <form method="dialog">
       <p></p>
-      <div class="actions"><button value="no">Batal</button><button value="yes" class="primary"></button></div>
+      <div class="actions"><button value="no">Cancel</button><button value="yes" class="primary"></button></div>
     </form>
   </dialog>
 </body>
