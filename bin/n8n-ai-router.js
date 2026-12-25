@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
+import { Account } from '../src/account.js';
 import { Auth } from '../src/auth.js';
 import { collectResponse, fromChat, toChat, untilDone } from '../src/convert.js';
+import { createDashboard } from '../src/dashboard.js';
+import { Database } from '../src/database.js';
+import { Keys } from '../src/keys.js';
 import { createServer } from '../src/server.js';
 import { readEvents } from '../src/sse.js';
 import { Store } from '../src/store.js';
@@ -12,11 +16,12 @@ const HELP = `n8n-ai-router <command>
 
   login              Sign in with ChatGPT in the browser
   login --paste      Sign in from a server: use any browser, then paste the address
-  serve              Start the API (HOST=127.0.0.1, PORT=4100)
+  serve              Start the API and the dashboard (HOST=127.0.0.1, PORT=4100)
   test [model]       Send one short request with your ChatGPT plan
   models             List the models your account can use
   status             Show the account, address and settings folder
-  key [--rotate]     Show the API key, or replace it
+  key [--rotate]     Show the first API key, or replace it; make others in the dashboard
+  reset-account      Remove the dashboard account, for a forgotten password; API keys stay
   logout [--forget]  Sign out; --forget also allows another account
 `;
 
@@ -26,6 +31,14 @@ const upstream = new Upstream(auth);
 const host = process.env.HOST ?? '127.0.0.1';
 const port = Number(process.env.PORT ?? 4100);
 const [command, ...args] = process.argv.slice(2);
+
+/** The API keys, with the one from config.json listed as the first. */
+async function openKeys() {
+  const database = new Database(store.dir);
+  const keys = new Keys(database);
+  keys.syncFirst((await store.config()).apiKey);
+  return { database, keys };
+}
 
 function openBrowser(url) {
   console.log(`Continue with ChatGPT in your browser. If it does not open, visit:\n\n${url}\n`);
@@ -56,11 +69,12 @@ const commands = {
   },
 
   async serve() {
-    const { apiKey } = await store.config();
+    const { database, keys } = await openKeys();
     if (!(await store.credentials())?.access_token) console.warn('Not signed in yet. Run "n8n-ai-router login".');
     const server = createServer({
       upstream,
-      apiKey,
+      keys,
+      dashboard: createDashboard({ account: new Account(database), keys, upstream, credentials: () => store.credentials() }),
       log: (entry) =>
         entry.error
           ? console.error(entry.error)
@@ -71,7 +85,7 @@ const commands = {
       process.exit(1);
     });
     server.listen(port, host, () => {
-      console.log(`Base URL: http://${host}:${port}/v1\nAPI key:  run "n8n-ai-router key"`);
+      console.log(`Base URL:  http://${host}:${port}/v1\nDashboard: http://${host}:${port}\nAPI key:   run "n8n-ai-router key"`);
     });
     for (const signal of ['SIGINT', 'SIGTERM']) {
       process.once(signal, () => {
@@ -100,8 +114,17 @@ const commands = {
   },
 
   async key() {
-    console.log(args.includes('--rotate') ? await store.rotateApiKey() : (await store.config()).apiKey);
-    if (args.includes('--rotate')) console.error('Restart "n8n-ai-router serve" to use the new key.');
+    if (args.includes('--rotate')) await store.rotateApiKey();
+    const { keys } = await openKeys();
+    if (!keys.list().some((key) => key.first)) {
+      throw new Error('The first API key was revoked in the dashboard. Run "n8n-ai-router key --rotate" to make a new one.');
+    }
+    console.log((await store.config()).apiKey);
+  },
+
+  async 'reset-account'() {
+    const { database } = await openKeys();
+    console.log(database.removeAccount() ? 'Dashboard account removed. Open the dashboard to register again.' : 'There is no dashboard account.');
   },
 
   async logout() {

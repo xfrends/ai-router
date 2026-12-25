@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package.json ./
 COPY bin ./bin
 COPY src ./src
+COPY public ./public
 RUN mkdir /data && chown node:node /data
 ENV HOST=0.0.0.0 PORT=4100 N8N_AI_ROUTER_HOME=/data
 USER node

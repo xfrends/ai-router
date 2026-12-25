@@ -81,7 +81,7 @@ Hasilnya harus `{"status":"ok"}`. Lanjut ke [Sambungkan ke n8n](#sambungkan-ke-n
 
 ### B. n8n tanpa Docker
 
-Butuh Git dan Node.js 22 atau lebih baru (`node --version`). Jalankan sebagai user biasa, bukan root.
+Butuh Git dan Node.js 22.13 atau lebih baru (`node --version`). Jalankan sebagai user biasa, bukan root.
 
 **1. Ambil kodenya, login, dan uji**
 
@@ -151,6 +151,18 @@ Base URL di n8n: `http://n8n-ai-router.apps.svc.cluster.local:4100/v1`.
 4. Simpan. n8n langsung menguji sambungannya.
 5. Di AI Agent, tambahkan **OpenAI Chat Model**, pilih credential tadi, lalu pilih model dari daftar. Opsi *Use Responses API* boleh menyala atau mati.
 
+## Dashboard dan token
+
+Dashboard ada di alamat router tanpa `/v1`, misalnya `http://127.0.0.1:4100`. Di sana Anda bisa membuat token terpisah untuk tiap aplikasi, melihat kapan terakhir dipakai, dan mencabutnya satu per satu.
+
+1. Buka dashboard. Pada kunjungan pertama, buat akun dengan email dan password. Setelah itu pendaftaran ditutup dan dashboard selalu meminta login. Daftarlah segera setelah memasang, karena siapa pun yang membuka lebih dulu bisa mendaftar.
+2. Buat token, lalu salin. Token baru hanya ditampilkan sekali.
+3. Aktifkan TOTP di **Profil**, terutama kalau dashboard bisa dibuka dari internet.
+
+Token dari perintah `key` muncul sebagai **Token pertama** dan tetap berlaku, jadi aplikasi yang sudah memakainya tidak perlu diubah.
+
+Lupa password? Jalankan `reset-account` di server, dengan cara yang sama seperti perintah `key`, lalu daftar lagi. Token tidak ikut terhapus.
+
 ## Perawatan di VPS
 
 | Keperluan | Docker | Tanpa Docker |
@@ -198,14 +210,14 @@ Lanjutkan ke cara A nomor 2, tetapi pakai `>>`, bukan `>`, saat menulis `N8N_NET
 | `network … not found` | Nama jaringan di `.env` salah. Cek dengan `docker network ls`. |
 | n8n: `ENOTFOUND n8n-ai-router` | n8n dan router beda jaringan. Ulangi cara A nomor 2, lalu `docker compose up -d`. |
 | n8n: `ECONNREFUSED` | Router tidak berjalan, atau n8n di Docker memakai `127.0.0.1`. Pakai `http://n8n-ai-router:4100/v1`. |
-| 401 `invalid_api_key` | API key di n8n berbeda dengan hasil perintah `key`. |
+| 401 `invalid_api_key` | API key di n8n salah atau sudah dicabut di dashboard. |
 | 401 `login_required` | Sesi ChatGPT berakhir. Login ulang; router tidak perlu dimulai ulang. |
 | 403 `subscription_sharing_user_not_eligible` | Akun atau workspace ChatGPT ini tidak diizinkan memakai langganannya di aplikasi lain. |
 | 429 | Kuota habis. Cek [ChatGPT → Usage](https://chatgpt.com/settings/usage). |
 
 ## Jalankan di komputer sendiri
 
-Butuh Node.js 22 atau lebih baru. Tidak ada dependensi yang perlu dipasang.
+Butuh Node.js 22.13 atau lebih baru. Tidak ada dependensi yang perlu dipasang.
 
 ```bash
 node bin/n8n-ai-router.js login   # login ChatGPT lewat browser
@@ -229,9 +241,9 @@ Batas dari OpenAI untuk pemakaian lewat langganan:
 
 ## Keamanan
 
-- Token dan API key tersimpan di `~/.config/n8n-ai-router`, atau volume `data` di Docker, dan hanya bisa dibaca oleh pemiliknya.
-- Siapa pun yang punya API key ini memakai kuota langganan Anda. Jangan dibagikan. Untuk menggantinya, jalankan `key --rotate` lalu mulai ulang router.
-- Jangan membuka port 4100 ke internet. Lalu lintasnya tidak terenkripsi.
+- Sesi ChatGPT, token pertama, dan akun dashboard tersimpan di `~/.config/n8n-ai-router`, atau volume `data` di Docker, dan hanya bisa dibaca oleh pemiliknya. Token lain hanya disimpan hash-nya.
+- Siapa pun yang punya API key ini memakai kuota langganan Anda. Jangan dibagikan. Cabut lewat dashboard, atau ganti token pertama dengan `key --rotate`. Keduanya langsung berlaku.
+- Jangan membuka port 4100 langsung ke internet, karena lalu lintasnya tidak terenkripsi. Pakai HTTPS lewat reverse proxy atau Cloudflare Tunnel.
 - Log hanya berisi waktu, path, status, durasi, dan nama model, tanpa isi percakapan.
 - Login terpisah di setiap mesin. Refresh token hanya berlaku sekali pakai, jadi menyalinnya ke dua mesin akan memutus salah satunya.
 - `logout` mencabut sesi di OpenAI. `logout --forget` dipakai untuk pindah akun.

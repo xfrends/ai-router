@@ -1,26 +1,10 @@
 import http from 'node:http';
-import { safeEqual } from './auth.js';
+import { readJson } from './body.js';
 import { collectResponse, fromChat, fromResponses, toChat, toChatChunks, untilDone, unwrapEvent } from './convert.js';
 import { ApiError } from './errors.js';
 import { readEvents } from './sse.js';
 
-const MAX_BODY = 50 * 1024 * 1024;
 const PREAMBLE = new Set(['response.created', 'response.in_progress', 'response.queued', 'keepalive']);
-
-async function readJson(request) {
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of request) {
-    size += chunk.length;
-    if (size > MAX_BODY) throw new ApiError(413, 'The request body is larger than 50 MB');
-    chunks.push(chunk);
-  }
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  } catch {
-    throw new ApiError(400, 'The request body is not valid JSON');
-  }
-}
 
 /** Waits for the first real event, so that early failures still get a proper HTTP status. */
 async function primed(events) {
@@ -71,7 +55,8 @@ async function streamTo(response, headers, chunks, { format, done }) {
   response.end();
 }
 
-export function createServer({ upstream, apiKey, log = () => {} }) {
+/** `keys` decides which API keys work; `dashboard` answers the web page and is optional. */
+export function createServer({ upstream, keys, dashboard, log = () => {} }) {
   const routes = {
     'GET /v1/models': async (_request, response) => {
       const ids = await upstream.models();
@@ -128,8 +113,9 @@ export function createServer({ upstream, apiKey, log = () => {} }) {
 
     try {
       if (request.method === 'GET' && path === '/health') return json(response, 200, { status: 'ok' });
+      if (await dashboard?.(request, response, path, log)) return;
       const given = /^Bearer\s+(.+)$/i.exec(request.headers.authorization ?? '')?.[1] ?? '';
-      if (!safeEqual(given, apiKey)) {
+      if (!keys.valid(given)) {
         throw new ApiError(401, 'Invalid API key', { code: 'invalid_api_key', type: 'authentication_error' });
       }
       const route = routes[`${request.method} ${path}`];

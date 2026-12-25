@@ -1,7 +1,8 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { newApiKey } from './keys.js';
 
 const LOCK_STALE_MS = 60_000;
 
@@ -41,7 +42,7 @@ export class Store {
     if (saved?.hostId && saved?.apiKey) return saved;
     const config = {
       hostId: `urn:uuid:${randomUUID()}`,
-      apiKey: `sk-router-${randomBytes(24).toString('base64url')}`,
+      apiKey: newApiKey(),
       ...saved,
     };
     await this.#write('config.json', config);
@@ -50,7 +51,7 @@ export class Store {
 
   async rotateApiKey() {
     const config = await this.config();
-    config.apiKey = `sk-router-${randomBytes(24).toString('base64url')}`;
+    config.apiKey = newApiKey();
     await this.#write('config.json', config);
     return config.apiKey;
   }

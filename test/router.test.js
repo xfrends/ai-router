@@ -4,13 +4,17 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { Account, totp } from '../src/account.js';
 import { Auth } from '../src/auth.js';
+import { createDashboard } from '../src/dashboard.js';
+import { Database } from '../src/database.js';
+import { Keys } from '../src/keys.js';
 import { createServer } from '../src/server.js';
 import { Store } from '../src/store.js';
 import { Upstream } from '../src/upstream.js';
 import { FakeOpenAI, textEvents, toolEvents } from './fake-openai.js';
 
-let dir, store, openai, auth, server, base, apiKey, logs;
+let dir, store, openai, auth, database, keys, server, base, apiKey, logs;
 
 const login = (extra, options = {}) => (options.auth ?? auth).login({ open: async (url) => void fetch(openai.approve(url, extra)).catch(() => {}) });
 
@@ -21,7 +25,12 @@ beforeEach(async () => {
   auth = new Auth(store, { fetch: openai.fetch });
   logs = [];
   ({ apiKey } = await store.config());
-  server = createServer({ upstream: new Upstream(auth, { fetch: openai.fetch }), apiKey, log: (entry) => logs.push(entry) });
+  database = new Database(store.dir);
+  keys = new Keys(database);
+  keys.syncFirst(apiKey);
+  const upstream = new Upstream(auth, { fetch: openai.fetch });
+  const dashboard = createDashboard({ account: new Account(database), keys, upstream, credentials: () => store.credentials() });
+  server = createServer({ upstream, keys, dashboard, log: (entry) => logs.push(entry) });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -29,6 +38,7 @@ beforeEach(async () => {
 afterEach(async () => {
   server.closeAllConnections();
   server.close();
+  database.close();
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -284,5 +294,128 @@ describe('API', () => {
     const text = JSON.stringify(logs);
     assert.match(text, /chat\/completions/);
     assert.doesNotMatch(text, /secret|sk-router|at-/);
+  });
+});
+
+describe('dashboard', () => {
+  const owner = { email: 'Me@Example.com', password: 'a long password' };
+  let cookie;
+  const call = async (method, route, body, headers = {}) => {
+    const response = await fetch(`${base}/api${route}`, {
+      method,
+      headers: { cookie: cookie ?? '', ...(body ? { 'content-type': 'application/json' } : {}), ...headers },
+      body: body && JSON.stringify(body),
+    });
+    const set = response.headers.get('set-cookie');
+    return { status: response.status, set, session: set?.split(';')[0], ...(await response.json()) };
+  };
+  const register = async () => {
+    cookie = (await call('POST', '/setup', owner)).session;
+  };
+  beforeEach(() => {
+    cookie = undefined;
+  });
+
+  it('serves the page and its files, and keeps everything else behind a key', async () => {
+    const page = await fetch(base);
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get('content-security-policy'), /default-src 'self'/);
+    for (const [, file] of (await page.text()).matchAll(/(?:src|href)="(\/[^"#]+)"/g)) assert.equal((await fetch(base + file)).status, 200, file);
+    for (const path of ['/v1/models', '/../package.json', '/index.html']) assert.equal((await fetch(base + path)).status, 401, path);
+  });
+
+  it('lets the first visitor register, once', async () => {
+    assert.deepEqual((await call('GET', '/setup')).data, { needed: true });
+    assert.equal((await call('POST', '/setup', { ...owner, password: 'short' })).status, 422);
+    const made = await call('POST', '/setup', owner, { 'cf-visitor': '{"scheme":"https"}' });
+    assert.match(made.set, /HttpOnly; SameSite=Strict; Max-Age=604800; Secure$/);
+    assert.deepEqual((await call('GET', '/setup')).data, { needed: false });
+    assert.equal((await call('POST', '/setup', owner)).status, 409);
+  });
+
+  it('needs a session: an API key does not open it', async () => {
+    await register();
+    const session = cookie;
+    cookie = undefined;
+    for (const [method, route] of [['GET', '/keys'], ['POST', '/keys'], ['DELETE', '/keys/first'], ['GET', '/account'], ['GET', '/models'], ['GET', '/other']]) {
+      assert.equal((await call(method, route, undefined, { authorization: `Bearer ${apiKey}` })).status, 401, `${method} ${route}`);
+    }
+    cookie = session;
+    assert.equal((await call('GET', '/other')).status, 404);
+    assert.equal((await call('POST', '/keys', { name: 'x' }, { 'content-type': 'text/plain' })).status, 415);
+    await call('DELETE', '/session');
+    assert.equal((await call('GET', '/keys')).status, 401);
+  });
+
+  it('lists the existing key first, and makes and revokes others', async () => {
+    await login();
+    await register();
+    const made = await call('POST', '/keys', { name: 'website' });
+    assert.equal(made.status, 201);
+    assert.match(made.data.key, /^sk-router-/);
+    assert.equal((await call('POST', '/keys', { name: 'Website' })).status, 409);
+
+    const { data } = await call('GET', '/keys');
+    assert.deepEqual(data.map(({ name, first }) => [name, first]), [['Token pertama', true], ['website', false]]);
+    assert.equal(data[0].hint, `sk-router-…${apiKey.slice(-4)}`);
+    assert.ok(!JSON.stringify(data).includes(made.data.key));
+    assert.ok(!(await readFile(path.join(store.dir, 'dashboard.db'))).includes(made.data.key));
+    assert.equal((await stat(path.join(store.dir, 'dashboard.db'))).mode & 0o777, 0o600);
+
+    const status = async (key) => (await fetch(`${base}/v1/models`, { headers: { authorization: `Bearer ${key}` } })).status;
+    assert.equal(await status(made.data.key), 200);
+    assert.equal(await status(apiKey), 200);
+    assert.ok((await call('GET', '/keys')).data[1].last_used_at);
+    assert.equal((await call('DELETE', `/keys/${made.data.id}`)).status, 200);
+    assert.equal((await call('DELETE', `/keys/${made.data.id}`)).status, 404);
+    assert.equal(await status(made.data.key), 401);
+    assert.equal(await status(apiKey), 200);
+  });
+
+  it('keeps a revoked first key revoked after a restart, until it is rotated', async () => {
+    keys.remove('first');
+    keys.syncFirst(apiKey);
+    assert.equal(keys.valid(apiKey), false);
+    const rotated = await store.rotateApiKey();
+    keys.syncFirst(rotated);
+    assert.equal(keys.valid(rotated), true);
+    keys.syncFirst(await store.rotateApiKey());
+    assert.equal(keys.valid(rotated), false);
+    assert.equal(keys.list().length, 1);
+  });
+
+  it('signs in with email, password and TOTP, and limits guesses', async () => {
+    await register();
+    const { data } = await call('POST', '/account/totp/new');
+    assert.match(data.qr, /^data:image\/svg\+xml;base64,/);
+    const step = Math.floor(Date.now() / 30_000);
+    const enable = { password: owner.password, totp_secret: data.totp_secret };
+    assert.equal((await call('PUT', '/account/totp', { ...enable, password: 'wrong', code: totp(data.totp_secret, step) })).status, 422);
+    assert.deepEqual((await call('PUT', '/account/totp', { ...enable, code: totp(data.totp_secret, step) })).data, { email: 'me@example.com', totp: true });
+
+    assert.deepEqual((await call('POST', '/session', owner)).data, { code_required: true });
+    assert.equal((await call('POST', '/session', { ...owner, code: totp(data.totp_secret, step) })).status, 401, 'a code works once');
+    const signedIn = await call('POST', '/session', { ...owner, code: totp(data.totp_secret, step + 1) });
+    assert.ok(signedIn.session);
+    for (let attempt = 0; attempt < 5; attempt += 1) assert.equal((await call('POST', '/session', { ...owner, password: 'wrong' })).status, 401);
+    assert.equal((await call('POST', '/session', owner)).status, 429);
+  });
+
+  it('ends other sessions when the password changes', async () => {
+    await register();
+    const other = (await call('POST', '/session', owner)).session;
+    assert.equal((await call('PATCH', '/account', { password: owner.password, new_password: 'another long password' })).status, 200);
+    assert.equal((await call('GET', '/account')).status, 200);
+    cookie = other;
+    assert.equal((await call('GET', '/account')).status, 401);
+    assert.equal((await call('POST', '/session', owner)).status, 401);
+  });
+
+  it('shows the ChatGPT account without its tokens', async () => {
+    await register();
+    assert.deepEqual((await call('GET', '/chatgpt')).data, { email: null, signed_in: false });
+    await login();
+    assert.deepEqual((await call('GET', '/chatgpt')).data, { email: 'a@example.com', signed_in: true });
+    assert.ok((await call('GET', '/models')).data.length);
   });
 });
