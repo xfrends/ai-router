@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,9 +7,16 @@ import { newApiKey } from './keys.js';
 
 const LOCK_STALE_MS = 60_000;
 
+/** Where the session and keys live. Installs from before the rename (n8n-ai-router) keep their folder. */
+export function defaultDir(env = process.env, home = os.homedir()) {
+  if (env.AI_ROUTER_HOME ?? env.N8N_AI_ROUTER_HOME) return env.AI_ROUTER_HOME ?? env.N8N_AI_ROUTER_HOME;
+  const [dir, old] = ['ai-router', 'n8n-ai-router'].map((name) => path.join(home, '.config', name));
+  return !existsSync(dir) && existsSync(old) ? old : dir;
+}
+
 /** Keeps all state in one owner-only folder. The host ID is separate so credentials can move to a server. */
 export class Store {
-  constructor(dir = process.env.N8N_AI_ROUTER_HOME ?? path.join(os.homedir(), '.config', 'n8n-ai-router')) {
+  constructor(dir = defaultDir()) {
     this.dir = dir;
   }
 

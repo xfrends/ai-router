@@ -29,7 +29,7 @@ export function safeEqual(a, b) {
 }
 
 const loginRequired = (message) =>
-  new ApiError(401, `${message} Run "n8n-ai-router login".`, { code: 'login_required', type: 'authentication_error' });
+  new ApiError(401, `${message} Run "ai-router login".`, { code: 'login_required', type: 'authentication_error' });
 
 /** Checks the signature and claims of an OpenAI ID token and returns the claims. */
 export async function verifyIdToken(token, { clientId, nonce, fetch = globalThis.fetch }) {
@@ -132,7 +132,7 @@ export class Auth {
             send(
               200,
               "You're using your ChatGPT plan",
-              'Requests through n8n AI Router now use your ChatGPT plan. You can close this tab. <a href="https://chatgpt.com/settings/usage">Manage usage</a>',
+              'Requests through AI Router now use your ChatGPT plan. You can close this tab. <a href="https://chatgpt.com/settings/usage">Manage usage</a>',
             );
             resolve(credentials);
           } catch (error) {
@@ -152,7 +152,7 @@ export class Auth {
     const url = new URL(`${ISSUER}/api/accounts/authorize`);
     url.search = new URLSearchParams({
       client_id: previous?.client_id ?? 'dynamic_agent_client',
-      ...(previous ? {} : { agent_name_hint: 'n8n AI Router' }),
+      ...(previous ? {} : { agent_name_hint: 'AI Router' }),
       ...(previous?.email ? { login_hint: previous.email } : {}),
       ext_agent_host_id: hostId,
       response_type: 'code',
@@ -185,7 +185,7 @@ export class Auth {
     });
     const claims = await verifyIdToken(token.id_token, { clientId, nonce, fetch: this.fetch });
     if (previous && previous.subject !== claims.sub) {
-      throw new Error('This is a different ChatGPT account. Run "n8n-ai-router logout --forget" first to switch.');
+      throw new Error('This is a different ChatGPT account. Run "ai-router logout --forget" first to switch.');
     }
     const credentials = {
       issuer: ISSUER,

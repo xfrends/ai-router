@@ -12,7 +12,7 @@ import { readEvents } from '../src/sse.js';
 import { Store } from '../src/store.js';
 import { Upstream } from '../src/upstream.js';
 
-const HELP = `n8n-ai-router <command>
+const HELP = `ai-router <command>
 
   login              Sign in with ChatGPT in the browser
   login --paste      Sign in from a server: use any browser, then paste the address
@@ -70,7 +70,7 @@ const commands = {
 
   async serve() {
     const { database, keys } = await openKeys();
-    if (!(await store.credentials())?.access_token) console.warn('Not signed in yet. Run "n8n-ai-router login".');
+    if (!(await store.credentials())?.access_token) console.warn('Not signed in yet. Run "ai-router login".');
     const server = createServer({
       upstream,
       keys,
@@ -85,7 +85,7 @@ const commands = {
       process.exit(1);
     });
     server.listen(port, host, () => {
-      console.log(`Base URL:  http://${host}:${port}/v1\nDashboard: http://${host}:${port}\nAPI key:   run "n8n-ai-router key"`);
+      console.log(`Base URL:  http://${host}:${port}/v1\nDashboard: http://${host}:${port}\nAPI key:   run "ai-router key"`);
     });
     for (const signal of ['SIGINT', 'SIGTERM']) {
       process.once(signal, () => {
@@ -117,7 +117,7 @@ const commands = {
     if (args.includes('--rotate')) await store.rotateApiKey();
     const { keys } = await openKeys();
     if (!keys.list().some((key) => key.first)) {
-      throw new Error('The first API key was revoked in the dashboard. Run "n8n-ai-router key --rotate" to make a new one.');
+      throw new Error('The first API key was revoked in the dashboard. Run "ai-router key --rotate" to make a new one.');
     }
     console.log((await store.config()).apiKey);
   },
