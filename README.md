@@ -1,15 +1,15 @@
-# n8n AI Router
+# AI Router
 
-Memakai langganan ChatGPT/Codex Anda sebagai API OpenAI di n8n, atau di aplikasi lain yang mendukungnya.
+Memakai langganan ChatGPT/Codex Anda sebagai API OpenAI di n8n, website, skrip, atau aplikasi lain yang mendukungnya.
 
 - **API OpenAI biasa**: Chat Completions dan Responses. Cukup ganti Base URL dan API key.
 - **Token per aplikasi**: dibuat, dipantau, dan dicabut satu per satu lewat dashboard.
 - **Siap untuk AI Agent**: streaming, tool calling, gambar, file, dan JSON schema.
 - **Nol dependensi**: hanya Node.js. Jalan di Docker, k3s, atau systemd.
 
-Situs: <https://xfrends.github.io/n8n-ai-router/> ([English](https://xfrends.github.io/n8n-ai-router/en/))
+Situs: <https://xfrends.github.io/ai-router/> ([English](https://xfrends.github.io/ai-router/en/))
 
-![Dashboard token n8n AI Router](docs/screenshots/tokens.webp)
+![Dashboard token AI Router](docs/screenshots/tokens.webp)
 
 Router ini memakai jalur resmi [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) untuk aplikasi open source dan lokal. Login-nya terpisah dari Codex CLI, jadi `~/.codex` tidak disentuh.
 
@@ -29,8 +29,8 @@ Butuh Docker Compose v2 (`docker compose version`). Image-nya sudah jadi di GHCR
 
 ```bash
 ssh user@ip-vps
-mkdir -p n8n-ai-router && cd n8n-ai-router
-curl -fsSLO https://raw.githubusercontent.com/xfrends/n8n-ai-router/main/compose.yaml
+mkdir -p ai-router && cd ai-router
+curl -fsSLO https://raw.githubusercontent.com/xfrends/ai-router/main/compose.yaml
 ```
 
 **2. Cari jaringan Docker n8n**
@@ -60,7 +60,7 @@ Sambungan ini hilang kalau container n8n dibuat ulang. Tambahkan juga `n8n-ai` k
 
 ```bash
 docker compose pull
-docker compose run --rm n8n-ai-router login --paste
+docker compose run --rm ai-router login --paste
 ```
 
 1. Buka alamat yang muncul di browser laptop, lalu setujui.
@@ -70,23 +70,23 @@ docker compose run --rm n8n-ai-router login --paste
 Pastikan langganan Anda bisa dipakai. Hasilnya harus berisi `router works`:
 
 ```bash
-docker compose run --rm n8n-ai-router test
+docker compose run --rm ai-router test
 ```
 
 **4. Jalankan dan ambil API key**
 
 ```bash
 docker compose up -d
-docker compose exec n8n-ai-router node bin/n8n-ai-router.js key
+docker compose exec ai-router node bin/ai-router.js key
 ```
 
 **5. Pastikan n8n bisa menjangkaunya**
 
 ```bash
-docker exec NAMA_CONTAINER_N8N node -e "fetch('http://n8n-ai-router:4100/health').then(r => r.text()).then(console.log)"
+docker exec NAMA_CONTAINER_N8N node -e "fetch('http://ai-router:4100/health').then(r => r.text()).then(console.log)"
 ```
 
-Hasilnya harus `{"status":"ok"}`. Lanjut ke [Sambungkan ke n8n](#sambungkan-ke-n8n) dengan Base URL `http://n8n-ai-router:4100/v1`.
+Hasilnya harus `{"status":"ok"}`. Lanjut ke [Sambungkan ke n8n](#sambungkan-ke-n8n) dengan Base URL `http://ai-router:4100/v1`.
 
 ### B. n8n tanpa Docker
 
@@ -96,29 +96,29 @@ Butuh Git dan Node.js 22.13 atau lebih baru (`node --version`). Jalankan sebagai
 
 ```bash
 cd ~
-git clone https://github.com/xfrends/n8n-ai-router.git
-cd n8n-ai-router
-node bin/n8n-ai-router.js login --paste   # langkahnya sama dengan cara A nomor 3
-node bin/n8n-ai-router.js test            # harus berisi "router works"
+git clone https://github.com/xfrends/ai-router.git
+cd ai-router
+node bin/ai-router.js login --paste   # langkahnya sama dengan cara A nomor 3
+node bin/ai-router.js test            # harus berisi "router works"
 ```
 
 **2. Jalankan otomatis dengan systemd**
 
 ```bash
 mkdir -p ~/.config/systemd/user
-cat > ~/.config/systemd/user/n8n-ai-router.service <<EOF
+cat > ~/.config/systemd/user/ai-router.service <<EOF
 [Unit]
-Description=n8n AI Router
+Description=AI Router
 
 [Service]
-ExecStart=$(command -v node) %h/n8n-ai-router/bin/n8n-ai-router.js serve
+ExecStart=$(command -v node) %h/ai-router/bin/ai-router.js serve
 Restart=on-failure
 
 [Install]
 WantedBy=default.target
 EOF
 systemctl --user daemon-reload
-systemctl --user enable --now n8n-ai-router
+systemctl --user enable --now ai-router
 sudo loginctl enable-linger "$USER"       # tetap berjalan setelah Anda keluar dari SSH
 ```
 
@@ -126,7 +126,7 @@ sudo loginctl enable-linger "$USER"       # tetap berjalan setelah Anda keluar d
 
 ```bash
 curl http://127.0.0.1:4100/health         # {"status":"ok"}
-node bin/n8n-ai-router.js key
+node bin/ai-router.js key
 ```
 
 Lanjut ke [Sambungkan ke n8n](#sambungkan-ke-n8n) dengan Base URL `http://127.0.0.1:4100/v1`.
@@ -136,29 +136,49 @@ Lanjut ke [Sambungkan ke n8n](#sambungkan-ke-n8n) dengan Base URL `http://127.0.
 Manifest-nya memakai namespace `apps`. Kalau n8n Anda ada di namespace lain, ganti dulu di file-nya.
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/xfrends/n8n-ai-router/main/k8s/n8n-ai-router.yaml
-kubectl -n apps rollout status deploy/n8n-ai-router
-kubectl -n apps exec -it deploy/n8n-ai-router -- node bin/n8n-ai-router.js login --paste   # langkahnya sama dengan cara A nomor 3
-kubectl -n apps exec deploy/n8n-ai-router -- node bin/n8n-ai-router.js test                # harus berisi "router works"
-kubectl -n apps exec deploy/n8n-ai-router -- node bin/n8n-ai-router.js key
+kubectl apply -f https://raw.githubusercontent.com/xfrends/ai-router/main/k8s/ai-router.yaml
+kubectl -n apps rollout status deploy/ai-router
+kubectl -n apps exec -it deploy/ai-router -- node bin/ai-router.js login --paste   # langkahnya sama dengan cara A nomor 3
+kubectl -n apps exec deploy/ai-router -- node bin/ai-router.js test                # harus berisi "router works"
+kubectl -n apps exec deploy/ai-router -- node bin/ai-router.js key
 ```
 
-Base URL di n8n: `http://n8n-ai-router.apps.svc.cluster.local:4100/v1`.
+Base URL di n8n: `http://ai-router.apps.svc.cluster.local:4100/v1`.
 
 - Jangan menambah replika. Refresh token hanya berlaku sekali pakai, jadi harus dipegang satu pod.
-- Sesi login dan API key tersimpan di PVC `n8n-ai-router-data`. Menghapus PVC itu berarti login ulang dan API key baru.
-- Untuk memperbarui: `kubectl -n apps rollout restart deploy/n8n-ai-router`.
+- Sesi login dan API key tersimpan di PVC `ai-router-data`. Menghapus PVC itu berarti login ulang dan API key baru.
+- Untuk memperbarui: `kubectl -n apps rollout restart deploy/ai-router`.
 
 ## Sambungkan ke n8n
 
 1. Buka **Credentials → Create credential → OpenAI**.
 2. Isi **API Key** dengan hasil perintah `key` (`sk-router-…`).
 3. Isi **Base URL** sesuai cara pemasangan:
-   - Docker: `http://n8n-ai-router:4100/v1`
+   - Docker: `http://ai-router:4100/v1`
    - Tanpa Docker: `http://127.0.0.1:4100/v1`
-   - Kubernetes: `http://n8n-ai-router.apps.svc.cluster.local:4100/v1`
+   - Kubernetes: `http://ai-router.apps.svc.cluster.local:4100/v1`
 4. Simpan. n8n langsung menguji sambungannya.
 5. Di AI Agent, tambahkan **OpenAI Chat Model**, pilih credential tadi, lalu pilih model dari daftar. Opsi *Use Responses API* boleh menyala atau mati.
+
+## Sambungkan ke aplikasi lain
+
+Aplikasi apa pun yang mendukung API OpenAI bisa dipakai, asalkan Base URL-nya bisa diganti. Isi Base URL dan API key seperti di atas. Contohnya:
+
+```bash
+curl http://127.0.0.1:4100/v1/chat/completions \
+  -H "Authorization: Bearer sk-router-…" -H "Content-Type: application/json" \
+  -d '{"model": "gpt-6.2-sol", "messages": [{"role": "user", "content": "Halo"}]}'
+```
+
+Di Docker, isi `N8N_NETWORK` dengan nama jaringan aplikasi tersebut, lalu pakai `http://ai-router:4100/v1`.
+
+## Pindah dari n8n-ai-router
+
+Proyek ini dulu bernama `n8n-ai-router`. Login dan API key lama tetap berlaku.
+
+- **Docker**: jalankan `docker compose down` (tanpa `-v`), unduh `compose.yaml` yang baru di folder yang sama, lalu `docker compose up -d`. Ganti Base URL di aplikasi menjadi `http://ai-router:4100/v1`.
+- **Tanpa Docker**: setelah `git pull`, ganti `bin/n8n-ai-router.js` menjadi `bin/ai-router.js` di file service. Folder `~/.config/n8n-ai-router` tetap dipakai.
+- **Kubernetes**: cukup ganti `image:` di deployment lama menjadi `ghcr.io/xfrends/ai-router:latest`. Manifest baru memakai nama dan PVC baru, jadi menerapkannya berarti login ulang.
 
 ## Dashboard dan token
 
@@ -170,14 +190,14 @@ Port-nya sengaja tidak dibuka ke internet. Cara membukanya dari laptop:
 
   ```yaml
   services:
-    n8n-ai-router:
+    ai-router:
       ports:
         - "127.0.0.1:4100:4100"
   ```
 
   Dari laptop, jalankan `ssh -L 4100:127.0.0.1:4100 user@ip-vps`. Kalau `.env` berisi `COMPOSE_FILE`, tambahkan `:compose.override.yaml` di akhir nilainya.
 - **Tanpa Docker**: jalankan perintah `ssh -L` yang sama.
-- **Kubernetes**: `kubectl -n apps port-forward svc/n8n-ai-router 4100`.
+- **Kubernetes**: `kubectl -n apps port-forward svc/ai-router 4100`.
 
 Setelah itu buka `http://localhost:4100`.
 
@@ -193,16 +213,16 @@ Lupa password? Jalankan `reset-account` di server, dengan cara yang sama seperti
 
 | Keperluan | Docker | Tanpa Docker |
 | --- | --- | --- |
-| Lihat log | `docker compose logs -f` | `journalctl --user -u n8n-ai-router -f` |
-| Update | `docker compose pull && docker compose up -d` | `git pull && systemctl --user restart n8n-ai-router` |
-| Mulai ulang | `docker compose restart` | `systemctl --user restart n8n-ai-router` |
-| Login ulang | `docker compose run --rm n8n-ai-router login --paste` | `node bin/n8n-ai-router.js login --paste` |
+| Lihat log | `docker compose logs -f` | `journalctl --user -u ai-router -f` |
+| Update | `docker compose pull && docker compose up -d` | `git pull && systemctl --user restart ai-router` |
+| Mulai ulang | `docker compose restart` | `systemctl --user restart ai-router` |
+| Login ulang | `docker compose run --rm ai-router login --paste` | `node bin/ai-router.js login --paste` |
 
 Login dan API key tetap tersimpan setelah update. Jangan jalankan `docker compose down -v`, karena `-v` menghapus keduanya.
 
 ### Image di GHCR
 
-Setiap push ke `main` yang lolos tes menerbitkan image publik di `ghcr.io/xfrends/n8n-ai-router`, tanpa perlu `docker login`:
+Setiap push ke `main` yang lolos tes menerbitkan image publik di `ghcr.io/xfrends/ai-router`, tanpa perlu `docker login`:
 
 | Tag | Isi |
 | --- | --- |
@@ -220,8 +240,8 @@ Hapus baris itu untuk kembali ke `latest`. Di Kubernetes, ganti tag pada baris `
 Image ini hanya untuk `linux/amd64`. Di VPS ARM (`uname -m` menampilkan `aarch64`), build sendiri dari kode:
 
 ```bash
-git clone https://github.com/xfrends/n8n-ai-router.git
-cd n8n-ai-router
+git clone https://github.com/xfrends/ai-router.git
+cd ai-router
 echo "COMPOSE_FILE=compose.yaml:compose.build.yaml" > .env
 ```
 
@@ -234,8 +254,8 @@ Lanjutkan ke cara A nomor 2, tetapi pakai `>>`, bukan `>`, saat menulis `N8N_NET
 | `Set N8N_NETWORK…` | File `.env` belum dibuat. Ulangi cara A nomor 2. |
 | `no matching manifest for linux/arm64` | VPS Anda ARM. Build sendiri, lihat [Image di GHCR](#image-di-ghcr). |
 | `network … not found` | Nama jaringan di `.env` salah. Cek dengan `docker network ls`. |
-| n8n: `ENOTFOUND n8n-ai-router` | n8n dan router beda jaringan. Ulangi cara A nomor 2, lalu `docker compose up -d`. |
-| n8n: `ECONNREFUSED` | Router tidak berjalan, atau n8n di Docker memakai `127.0.0.1`. Pakai `http://n8n-ai-router:4100/v1`. |
+| n8n: `ENOTFOUND ai-router` | n8n dan router beda jaringan. Ulangi cara A nomor 2, lalu `docker compose up -d`. |
+| n8n: `ECONNREFUSED` | Router tidak berjalan, atau n8n di Docker memakai `127.0.0.1`. Pakai `http://ai-router:4100/v1`. |
 | 401 `invalid_api_key` | API key di n8n salah atau sudah dicabut di dashboard. |
 | 401 `login_required` | Sesi ChatGPT berakhir. Login ulang; router tidak perlu dimulai ulang. |
 | 403 `subscription_sharing_user_not_eligible` | Akun atau workspace ChatGPT ini tidak diizinkan memakai langganannya di aplikasi lain. |
@@ -246,11 +266,11 @@ Lanjutkan ke cara A nomor 2, tetapi pakai `>>`, bukan `>`, saat menulis `N8N_NET
 Butuh Node.js 22.13 atau lebih baru. Tidak ada dependensi yang perlu dipasang.
 
 ```bash
-node bin/n8n-ai-router.js login   # login ChatGPT lewat browser
-node bin/n8n-ai-router.js test    # kirim satu permintaan pendek
-node bin/n8n-ai-router.js models  # daftar model akun Anda
-node bin/n8n-ai-router.js key     # tampilkan API key
-node bin/n8n-ai-router.js serve   # jalankan API di http://127.0.0.1:4100/v1
+node bin/ai-router.js login   # login ChatGPT lewat browser
+node bin/ai-router.js test    # kirim satu permintaan pendek
+node bin/ai-router.js models  # daftar model akun Anda
+node bin/ai-router.js key     # tampilkan API key
+node bin/ai-router.js serve   # jalankan API di http://127.0.0.1:4100/v1
 ```
 
 ## Yang didukung
@@ -267,7 +287,7 @@ Batas dari OpenAI untuk pemakaian lewat langganan:
 
 ## Keamanan
 
-- Sesi ChatGPT, token pertama, dan akun dashboard tersimpan di `~/.config/n8n-ai-router`, atau volume `data` di Docker, dan hanya bisa dibaca oleh pemiliknya. Token lain hanya disimpan hash-nya.
+- Sesi ChatGPT, token pertama, dan akun dashboard tersimpan di `~/.config/ai-router`, atau volume `data` di Docker, dan hanya bisa dibaca oleh pemiliknya. Token lain hanya disimpan hash-nya.
 - Siapa pun yang punya API key ini memakai kuota langganan Anda. Jangan dibagikan. Cabut lewat dashboard, atau ganti token pertama dengan `key --rotate`. Keduanya langsung berlaku.
 - Jangan membuka port 4100 langsung ke internet, karena lalu lintasnya tidak terenkripsi. Pakai HTTPS lewat reverse proxy atau Cloudflare Tunnel.
 - Log hanya berisi waktu, path, status, durasi, dan nama model, tanpa isi percakapan.

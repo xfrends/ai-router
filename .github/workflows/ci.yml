@@ -33,16 +33,16 @@ jobs:
       - run: docker compose up -d --build --wait --wait-timeout 90
       - name: Reach the API from another container on the n8n network
         run: |
-          key=$(docker compose exec -T n8n-ai-router node bin/n8n-ai-router.js key)
+          key=$(docker compose exec -T ai-router node bin/ai-router.js key)
           docker run --rm --network "$N8N_NETWORK" curlimages/curl -s \
-            -H "Authorization: Bearer $key" http://n8n-ai-router:4100/v1/models | tee out.json
+            -H "Authorization: Bearer $key" http://ai-router:4100/v1/models | tee out.json
           grep -q login_required out.json
       - name: Keep the same key after a restart
         run: |
-          before=$(docker compose exec -T n8n-ai-router node bin/n8n-ai-router.js key)
+          before=$(docker compose exec -T ai-router node bin/ai-router.js key)
           docker compose down
           docker compose up -d --wait --wait-timeout 90
-          test "$before" = "$(docker compose exec -T n8n-ai-router node bin/n8n-ai-router.js key)"
+          test "$before" = "$(docker compose exec -T ai-router node bin/ai-router.js key)"
 
   image:
     if: github.event_name == 'push'

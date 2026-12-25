@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: n8n-ai-router-data
+  name: ai-router-data
   namespace: apps
 spec:
   accessModes: [ReadWriteOnce]
@@ -13,10 +13,10 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: n8n-ai-router
+  name: ai-router
   namespace: apps
   labels:
-    app: n8n-ai-router
+    app: ai-router
 spec:
   # One pod only: the ChatGPT refresh token can be used once, so it must have a single owner.
   replicas: 1
@@ -24,11 +24,11 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      app: n8n-ai-router
+      app: ai-router
   template:
     metadata:
       labels:
-        app: n8n-ai-router
+        app: ai-router
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -48,8 +48,8 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: n8n-ai-router
-          image: ghcr.io/xfrends/n8n-ai-router:latest
+        - name: ai-router
+          image: ghcr.io/xfrends/ai-router:latest
           ports:
             - name: http
               containerPort: 4100
@@ -80,16 +80,16 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: n8n-ai-router-data
+            claimName: ai-router-data
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: n8n-ai-router
+  name: ai-router
   namespace: apps
 spec:
   selector:
-    app: n8n-ai-router
+    app: ai-router
   ports:
     - name: http
       port: 4100

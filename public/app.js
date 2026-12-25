@@ -163,7 +163,7 @@ async function loadChatGPT() {
   note.textContent = 'Loading…';
   try {
     const { email, signed_in } = await api('/chatgpt');
-    $('#chatgpt').textContent = signed_in ? email ?? 'Signed in' : 'Signed out. Run "n8n-ai-router login --paste"';
+    $('#chatgpt').textContent = signed_in ? email ?? 'Signed in' : 'Signed out. Run "ai-router login --paste"';
     if (!signed_in) { note.textContent = '—'; return; }
     const names = await api('/models');
     models.replaceChildren(...names.map((name) => el('code', { textContent: name })));

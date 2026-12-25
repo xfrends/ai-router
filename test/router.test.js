@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -10,7 +10,7 @@ import { createDashboard } from '../src/dashboard.js';
 import { Database } from '../src/database.js';
 import { Keys } from '../src/keys.js';
 import { createServer } from '../src/server.js';
-import { Store } from '../src/store.js';
+import { Store, defaultDir } from '../src/store.js';
 import { Upstream } from '../src/upstream.js';
 import { FakeOpenAI, textEvents, toolEvents } from './fake-openai.js';
 
@@ -19,7 +19,7 @@ let dir, store, openai, auth, database, keys, server, base, apiKey, logs;
 const login = (extra, options = {}) => (options.auth ?? auth).login({ open: async (url) => void fetch(openai.approve(url, extra)).catch(() => {}) });
 
 beforeEach(async () => {
-  dir = await mkdtemp(path.join(os.tmpdir(), 'n8n-ai-router-'));
+  dir = await mkdtemp(path.join(os.tmpdir(), 'ai-router-'));
   store = new Store(path.join(dir, 'state'));
   openai = new FakeOpenAI();
   auth = new Auth(store, { fetch: openai.fetch });
@@ -53,7 +53,7 @@ describe('sign-in', () => {
   it('registers, validates the ID token and stores owner-only credentials', async () => {
     const credentials = await login();
     assert.equal(openai.authorize.client_id, 'dynamic_agent_client');
-    assert.equal(openai.authorize.agent_name_hint, 'n8n AI Router');
+    assert.equal(openai.authorize.agent_name_hint, 'AI Router');
     assert.match(openai.authorize.redirect_uri, /^http:\/\/127\.0\.0\.1:\d+\/auth\/callback$/);
     assert.match(openai.authorize.ext_agent_host_id, /^urn:uuid:/);
     assert.equal(credentials.client_id, 'oaiapp_1');
@@ -436,4 +436,15 @@ describe('dashboard', () => {
     assert.deepEqual((await call('GET', '/chatgpt')).data, { email: 'a@example.com', signed_in: true });
     assert.ok((await call('GET', '/models')).data.length);
   });
+});
+
+it('keeps the data folder of installs made before the rename', async () => {
+  const [now, old] = ['ai-router', 'n8n-ai-router'].map((name) => path.join(dir, '.config', name));
+  assert.equal(defaultDir({}, dir), now);
+  await mkdir(old, { recursive: true });
+  assert.equal(defaultDir({}, dir), old);
+  await mkdir(now);
+  assert.equal(defaultDir({}, dir), now);
+  assert.equal(defaultDir({ N8N_AI_ROUTER_HOME: '/data' }, dir), '/data');
+  assert.equal(defaultDir({ N8N_AI_ROUTER_HOME: '/data', AI_ROUTER_HOME: '/new' }, dir), '/new');
 });

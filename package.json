@@ -1,15 +1,15 @@
 {
-  "name": "n8n-ai-router",
+  "name": "ai-router",
   "version": "0.1.0",
   "private": true,
-  "description": "OpenAI-compatible API for n8n, backed by your own ChatGPT/Codex plan through the official Sign in with ChatGPT flow",
+  "description": "OpenAI-compatible API for n8n and other apps, backed by your own ChatGPT/Codex plan through the official Sign in with ChatGPT flow",
   "type": "module",
   "license": "MIT",
   "engines": { "node": ">=22.13" },
-  "bin": { "n8n-ai-router": "bin/n8n-ai-router.js" },
+  "bin": { "ai-router": "bin/ai-router.js" },
   "scripts": {
-    "start": "node bin/n8n-ai-router.js serve",
-    "login": "node bin/n8n-ai-router.js login",
+    "start": "node bin/ai-router.js serve",
+    "login": "node bin/ai-router.js login",
     "test": "node --test \"test/*.test.js\""
   }
 }
