@@ -14,14 +14,14 @@ Pasang router di VPS yang sama dengan n8n. Pilih sesuai cara n8n Anda berjalan:
 
 ### A. n8n di Docker
 
-Butuh Git dan Docker Compose v2 (`docker compose version`).
+Butuh Docker Compose v2 (`docker compose version`). Image-nya sudah jadi di GHCR, jadi tidak perlu clone repo atau build. Untuk VPS ARM, baca dulu [Image di GHCR](#image-di-ghcr).
 
-**1. Masuk ke VPS dan ambil kodenya**
+**1. Masuk ke VPS dan ambil `compose.yaml`**
 
 ```bash
 ssh user@ip-vps
-git clone https://github.com/xfrends/n8n-ai-router.git
-cd n8n-ai-router
+mkdir -p n8n-ai-router && cd n8n-ai-router
+curl -fsSLO https://raw.githubusercontent.com/xfrends/n8n-ai-router/main/compose.yaml
 ```
 
 **2. Cari jaringan Docker n8n**
@@ -50,7 +50,7 @@ Sambungan ini hilang kalau container n8n dibuat ulang. Tambahkan juga `n8n-ai` k
 **3. Login ChatGPT**
 
 ```bash
-docker compose build
+docker compose pull
 docker compose run --rm n8n-ai-router login --paste
 ```
 
@@ -156,17 +156,45 @@ Base URL di n8n: `http://n8n-ai-router.apps.svc.cluster.local:4100/v1`.
 | Keperluan | Docker | Tanpa Docker |
 | --- | --- | --- |
 | Lihat log | `docker compose logs -f` | `journalctl --user -u n8n-ai-router -f` |
-| Update | `git pull && docker compose up -d --build` | `git pull && systemctl --user restart n8n-ai-router` |
+| Update | `docker compose pull && docker compose up -d` | `git pull && systemctl --user restart n8n-ai-router` |
 | Mulai ulang | `docker compose restart` | `systemctl --user restart n8n-ai-router` |
 | Login ulang | `docker compose run --rm n8n-ai-router login --paste` | `node bin/n8n-ai-router.js login --paste` |
 
 Login dan API key tetap tersimpan setelah update. Jangan jalankan `docker compose down -v`, karena `-v` menghapus keduanya.
+
+### Image di GHCR
+
+Setiap push ke `main` yang lolos tes menerbitkan image publik di `ghcr.io/xfrends/n8n-ai-router`, tanpa perlu `docker login`:
+
+| Tag | Isi |
+| --- | --- |
+| `latest` | Versi terbaru dari `main` |
+| `<commit SHA>` | Versi tetap dari satu commit, memakai SHA lengkap 40 karakter |
+
+Untuk mengunci versi atau kembali ke versi lama, isi `ROUTER_TAG` di `.env`, lalu jalankan `docker compose pull && docker compose up -d`:
+
+```bash
+echo "ROUTER_TAG=SHA_COMMIT" >> .env
+```
+
+Hapus baris itu untuk kembali ke `latest`. Di Kubernetes, ganti tag pada baris `image:` di manifest.
+
+Image ini hanya untuk `linux/amd64`. Di VPS ARM (`uname -m` menampilkan `aarch64`), build sendiri dari kode:
+
+```bash
+git clone https://github.com/xfrends/n8n-ai-router.git
+cd n8n-ai-router
+echo "COMPOSE_FILE=compose.yaml:compose.build.yaml" > .env
+```
+
+Lanjutkan ke cara A nomor 2, tetapi pakai `>>`, bukan `>`, saat menulis `N8N_NETWORK` ke `.env`. Di nomor 3, ganti `docker compose pull` dengan `docker compose build`. Untuk memperbarui: `git pull && docker compose up -d --build`.
 
 ### Kalau ada masalah
 
 | Gejala | Penyebab dan solusi |
 | --- | --- |
 | `Set N8N_NETWORK…` | File `.env` belum dibuat. Ulangi cara A nomor 2. |
+| `no matching manifest for linux/arm64` | VPS Anda ARM. Build sendiri, lihat [Image di GHCR](#image-di-ghcr). |
 | `network … not found` | Nama jaringan di `.env` salah. Cek dengan `docker network ls`. |
 | n8n: `ENOTFOUND n8n-ai-router` | n8n dan router beda jaringan. Ulangi cara A nomor 2, lalu `docker compose up -d`. |
 | n8n: `ECONNREFUSED` | Router tidak berjalan, atau n8n di Docker memakai `127.0.0.1`. Pakai `http://n8n-ai-router:4100/v1`. |
@@ -214,4 +242,5 @@ Router ini untuk pemakaian pribadi. Untuk aplikasi berbayar atau yang di-hosting
 
 ```bash
 npm test
+docker compose -f compose.yaml -f compose.build.yaml up -d --build   # jalankan kode lokal; butuh N8N_NETWORK di .env
 ```

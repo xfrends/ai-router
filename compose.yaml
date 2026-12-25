@@ -1,7 +1,7 @@
 # Joins the Docker network of your n8n container. The port is not published to the internet.
 services:
   n8n-ai-router:
-    build: .
+    image: ghcr.io/xfrends/n8n-ai-router:${ROUTER_TAG:-latest}
     container_name: n8n-ai-router
     restart: unless-stopped
     volumes:

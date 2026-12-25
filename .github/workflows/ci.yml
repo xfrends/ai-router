@@ -25,6 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       N8N_NETWORK: n8n_test
+      # Test this commit, not the image already published on GHCR.
+      COMPOSE_FILE: compose.yaml:compose.build.yaml
     steps:
       - uses: actions/checkout@v4
       - run: docker network create "$N8N_NETWORK"
